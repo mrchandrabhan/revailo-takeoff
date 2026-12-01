@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+.venv/
+venv/
+
+# Terraform and generated packages
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.*
+**/terraform.tfvars
+**/cloud/build/
+**/cloud/worker.zip
+crash.log
+
+# Local databases and logs
+*.sqlite
+*.db
+*.log
