@@ -23,9 +23,10 @@ TAKEOFF_SCHEDULER__COMPLETION_TIMEOUT_S=0.25 python -m scripts.probes.probe_comp
 - `cloud/` contains Terraform, the idempotent Lambda worker, an execution/replay smoke script and offline worker tests.
 - [`cloud/CLOUD-PROOF.md`](cloud/CLOUD-PROOF.md) records the exact environment blocker. The Terraform stack was **not** applied; there is no claimed AWS execution or teardown evidence.
 
-From the repository root, the offline worker tests are:
+From the repository root, install the offline test dependencies and run the worker tests:
 
 ```bash
+python -m pip install -r cloud/requirements-dev.txt
 python -m pytest -q cloud/tests/test_worker.py
 ```
 
