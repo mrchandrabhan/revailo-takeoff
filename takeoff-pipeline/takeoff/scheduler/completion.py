@@ -12,7 +12,8 @@ from ..storage import repo_jobs
 
 
 def is_settled(row):
-    return row["pages_done"] == row["total_pages"]
+    """A job settles when each page succeeded or reached a failed terminal state."""
+    return row["pages_done"] + row["pages_failed"] >= row["total_pages"]
 
 
 def wait_for_settle(db, job_id, timeout_s, poll_s):

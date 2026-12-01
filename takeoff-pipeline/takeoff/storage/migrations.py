@@ -11,6 +11,7 @@ MIGRATIONS = [
     (3, "ALTER TABLE results ADD COLUMN source TEXT NOT NULL DEFAULT 'vision'"),
     (4, "ALTER TABLE jobs ADD COLUMN fingerprint TEXT NOT NULL DEFAULT ''"),
     (5, "CREATE INDEX IF NOT EXISTS results_by_job ON results (job_id, page_no)"),
+    (6, "CREATE UNIQUE INDEX IF NOT EXISTS results_one_per_page ON results (job_id, page_no)"),
 ]
 
 
@@ -26,6 +27,11 @@ def apply(db):
         if version <= have:
             continue
         try:
+            if version == 6:
+                db.execute(
+                    "DELETE FROM results WHERE rowid NOT IN "
+                    "(SELECT MIN(rowid) FROM results GROUP BY job_id, page_no)"
+                )
             db.execute(sql)
         except Exception as exc:  # column already present on fresh schemas
             if "duplicate column" not in str(exc):

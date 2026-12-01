@@ -7,6 +7,7 @@ from takeoff.core.errors import ProgressPublishError
 from takeoff.core.models import Measurement
 from takeoff.core.retry import RetryPolicy
 from takeoff.scheduler import completion, dispatcher
+from takeoff.scheduler.orchestrator import run_job
 from takeoff.services import limiter
 from takeoff.storage import repo_jobs, repo_results
 from takeoff.workers import render
@@ -36,7 +37,6 @@ def test_measurement_memo_identity_includes_scale():
 
 
 def test_rendered_sheet_labels_are_unique_for_supported_job_size():
-    job = build_job("labels", 500)
     labels = [render.sheet_label(page_no) for page_no in range(1, 501)]
 
     assert labels[0] == "A-01"
@@ -69,3 +69,15 @@ def test_failed_pages_are_terminal_for_completion():
     row = {"pages_done": 96, "pages_failed": 1, "total_pages": 97}
 
     assert completion.is_settled(row) is True
+
+
+def test_job_with_known_corrupt_page_finishes_with_terminal_counts(db):
+    with patch(
+        "takeoff.workers.page_worker.vision_client.analyze",
+        return_value=Measurement(12.5),
+    ), patch("takeoff.workers.page_worker.progress.publish"):
+        row = run_job(db, "corrupt-page-job", 97)
+
+    assert row["status"] == "complete"
+    assert row["pages_done"] == 96
+    assert row["pages_failed"] == 1

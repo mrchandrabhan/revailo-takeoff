@@ -51,6 +51,24 @@ class Database(object):
         self._conn.executescript(SCHEMA)
         self._conn.commit()
         self._lock = threading.RLock()
+        self._ensure_page_result_uniqueness()
+
+    def _ensure_page_result_uniqueness(self):
+        """Upgrade older local databases without paying a cleanup scan per job."""
+        index = self._conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?",
+            ("results_one_per_page",),
+        ).fetchone()
+        if index:
+            return
+        with self._conn:
+            self._conn.execute(
+                "DELETE FROM results WHERE rowid NOT IN "
+                "(SELECT MIN(rowid) FROM results GROUP BY job_id, page_no)"
+            )
+            self._conn.execute(
+                "CREATE UNIQUE INDEX results_one_per_page ON results (job_id, page_no)"
+            )
 
     @contextmanager
     def tx(self):
