@@ -49,9 +49,9 @@ resource "aws_iam_role" "worker" {
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect = "Allow"
+      Effect    = "Allow"
       Principal = { Service = "lambda.amazonaws.com" }
-      Action = "sts:AssumeRole"
+      Action    = "sts:AssumeRole"
     }]
   })
 }
@@ -112,9 +112,9 @@ resource "aws_iam_role" "state_machine" {
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect = "Allow"
+      Effect    = "Allow"
       Principal = { Service = "states.amazonaws.com" }
-      Action = "sts:AssumeRole"
+      Action    = "sts:AssumeRole"
     }]
   })
 }
@@ -159,9 +159,9 @@ resource "aws_sfn_state_machine" "takeoff" {
               Resource = "arn:aws:states:::lambda:invoke"
               Parameters = {
                 FunctionName = aws_lambda_function.worker.arn
-                "Payload.$" = "$"
+                "Payload.$"  = "$"
               }
-              OutputPath = "$.Payload"
+              OutputPath     = "$.Payload"
               TimeoutSeconds = 15
               Retry = [{
                 ErrorEquals = [
@@ -172,8 +172,8 @@ resource "aws_sfn_state_machine" "takeoff" {
                   "States.Timeout",
                 ]
                 IntervalSeconds = 1
-                BackoffRate    = 2.0
-                MaxAttempts    = 3
+                BackoffRate     = 2.0
+                MaxAttempts     = 3
               }]
               End = true
             }
