@@ -159,7 +159,7 @@ Terraform reported destruction complete for the Standard Step Functions state ma
 
 **The Terraform destroy succeeded.** The user then ran independent absence checks in `us-east-2`. All four regional service list queries returned empty output with no error, confirming no matching Step Functions state machine, Lambda function, DynamoDB table, or Lambda log group was listed.
 
-The Lambda IAM role lookup returned the expected `NoSuchEntity` error. This exact check was accidentally run twice. The state-machine IAM role's independent `get-role` check has not yet been captured.
+Both IAM role lookups returned the expected `NoSuchEntity` error. The Lambda role check and the Step Functions role check were each run; the Step Functions role check was repeated once and returned the same result.
 
 Observed commands and results:
 
@@ -179,17 +179,12 @@ $ MSYS_NO_PATHCONV=1 aws logs describe-log-groups --region us-east-2 --log-group
 $ aws iam get-role --role-name revailo-takeoff-demo-lambda-role
 An error occurred (NoSuchEntity): The role with name revailo-takeoff-demo-lambda-role cannot be found.
 
-# The Lambda role lookup was run a second time and returned the same NoSuchEntity result.
-# The Step Functions role lookup has not yet been run.
+An error occurred (NoSuchEntity): The role with name revailo-takeoff-demo-sfn-role cannot be found.
+
+# The Step Functions role lookup was repeated once and returned the same NoSuchEntity result.
 ```
 
-The four empty regional query results and missing Lambda role were observed. The only remaining independent absence check is:
-
-```bash
-aws iam get-role --role-name revailo-takeoff-demo-sfn-role
-```
-
-Expected result: `NoSuchEntity`. This final role check is not yet observed.
+The four empty regional query results and both missing IAM role lookups were observed. This independently confirms that the Step Functions state machine, Lambda function, DynamoDB table, CloudWatch log group, Lambda execution role, and Step Functions execution role are absent.
 
 ## Remaining verification and next failure test
 
@@ -197,5 +192,5 @@ Expected result: `NoSuchEntity`. This final role check is not yet observed.
 - The Standard workflow execution and same-job replay passed with the exact three expected DynamoDB records.
 - `terraform destroy` completed successfully and reported 8 resources destroyed.
 - Independent absence checks confirmed that the Step Functions state machine, Lambda function, DynamoDB table, CloudWatch log group, and Lambda IAM role are gone.
-- The independent IAM lookup for the Step Functions role remains to be captured.
+- Independent absence checks confirmed that both IAM roles are also gone.
 - The next cloud failure test should force a Lambda timeout immediately after the conditional DynamoDB write succeeds. Step Functions may retry the task; the repeated invocation must read and validate the existing `(job_id, page_no)` result, return successfully, and leave the stored value unchanged.
