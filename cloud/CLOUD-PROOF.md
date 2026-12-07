@@ -45,12 +45,18 @@ Installed hashicorp/aws v6.75.0
 Terraform has been successfully initialized!
 ```
 
-The first recorded `terraform -chdir=cloud fmt -check -recursive` printed `main.tf`, indicating that this file needed formatting at that point. A subsequent clean formatting-check result was not included in the captured terminal output; do not treat fmt-check as verified yet.
-
 ```text
+$ terraform -chdir=cloud fmt -check -recursive
+# no output; exit 0
+
 $ terraform -chdir=cloud validate
 Success! The configuration is valid.
+
+$ git diff --check
+# no output; exit 0
 ```
+
+The first formatting check had identified `main.tf`; it was formatted, then the clean formatting check, validation, and Git whitespace check all completed successfully. The formatted Terraform file and generated provider lockfile were committed in `5d1669c` (`chore: format Terraform and lock provider versions`) and pushed to `main`.
 
 ## Plan and deployment
 
@@ -137,17 +143,21 @@ verified_rows=[(1, 10), (2, 20), (3, 30)]
 
 **Observed result:** both executions reached `SUCCEEDED`. After each execution, a strongly consistent DynamoDB query by `job_id` returned exactly three rows: `(1,10)`, `(2,20)`, and `(3,30)`. The replay did not add rows or change values.
 
-## Teardown and final absence checks — pending
+## Teardown and final absence checks
 
-At the time this evidence was recorded, the AWS resources were still deployed. They must be destroyed after recording the successful execution evidence.
+The user ran `terraform -chdir=cloud destroy` from the repository root on 2026-12-07 and approved the plan with `yes`.
 
-Run from the repository root:
+Observed destroy plan and completion:
 
-```bash
-terraform -chdir=cloud destroy
+```text
+Plan: 0 to add, 0 to change, 8 to destroy.
+
+Destroy complete! Resources: 8 destroyed.
 ```
 
-Approve the destroy prompt with `yes`. Then run and record the actual results of these checks in `us-east-2`:
+Terraform reported destruction complete for the Standard Step Functions state machine, both IAM policies, the Lambda function, both IAM roles, the CloudWatch log group, and the DynamoDB table. The state machine deletion took 1 minute 3 seconds; the table deletion took 7 seconds.
+
+**The Terraform destroy succeeded.** The independent AWS resource-absence checks below have not yet been run. Run and record their actual results in `us-east-2`:
 
 ```bash
 aws stepfunctions list-state-machines --region us-east-2 \
@@ -163,12 +173,12 @@ aws iam get-role --role-name revailo-takeoff-demo-lambda-role
 aws iam get-role --role-name revailo-takeoff-demo-sfn-role
 ```
 
-Expected absence evidence: the four list queries return no matching resource, and both IAM calls return `NoSuchEntity`. These are expected outcomes, not observed results; replace this note with the actual terminal output after teardown.
+Expected absence evidence: the four list queries return no matching resource, and both IAM calls return `NoSuchEntity`. These are expected outcomes, not observed results yet. Record the real terminal output after running the checks.
 
 ## Remaining verification and next failure test
 
-- A clean post-format `terraform fmt -check -recursive` result has not been captured. The initial check printed `main.tf`.
-- Terraform `validate`, `plan`, and `apply` succeeded on the user's workstation.
+- Terraform `fmt -check -recursive`, `validate`, `plan`, and `apply` succeeded on the user's workstation after formatting `cloud/main.tf`.
 - The Standard workflow execution and same-job replay passed with the exact three expected DynamoDB records.
-- `terraform destroy` and final resource-absence checks are pending.
+- `terraform destroy` completed successfully and reported 8 resources destroyed.
+- Independent AWS resource-absence checks are still pending.
 - The next cloud failure test should force a Lambda timeout immediately after the conditional DynamoDB write succeeds. Step Functions may retry the task; the repeated invocation must read and validate the existing `(job_id, page_no)` result, return successfully, and leave the stored value unchanged.
