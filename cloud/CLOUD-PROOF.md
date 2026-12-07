@@ -1,109 +1,153 @@
 # Cloud proof and execution record
 
-**Status: BLOCKED — no AWS deployment or execution was possible from this environment.** This file records the real preflight results. It does not claim a Terraform validation, AWS deployment, Step Functions execution, DynamoDB query, or resource teardown that did not happen.
+**Status: DEPLOYED; FIRST EXECUTION AND IDEMPOTENT REPLAY PASSED; TEARDOWN PENDING.**
 
-- **Intended AWS Region:** `us-east-2` (the Terraform default; AWS access is not connected to this execution environment).
-- **Preflight timestamp (UTC):** `2026-12-07T00:23:42Z`.
-- **Authenticated AWS account:** not available; account identity could not be queried.
-- **User-provided update:** the user reports that an AWS account has now been created, but no AWS credential/profile connection was supplied to this execution environment. No access keys were requested or stored here.
+This evidence was collected from the user's Windows 11 workstation in Git Bash on 2026-12-07. The AWS account number is intentionally redacted in this document.
 
-## Tool and credential preflight
+- **AWS Region:** `us-east-2`
+- **Terraform:** `v1.17.2` (`windows_amd64`)
+- **AWS CLI:** `aws-cli/2.43.3` (`Windows/11`)
+- **AWS identity:** `aws sts get-caller-identity --region us-east-2` succeeded. The authenticated IAM user was `revalio`; account ID omitted.
+- **Terraform providers installed by init:** `hashicorp/archive v2.8.1` and `hashicorp/aws v6.75.0`.
 
-Commands were run from the repository root on 2026-12-07.
+## Terraform initialization and validation
+
+Commands were run from the repository root:
 
 ```text
-$ command -v terraform
-# no output; exit 1
+$ git clone https://github.com/mrchandrabhan/revailo-takeoff.git
+Cloning into 'revailo-takeoff'...
+Receiving objects: 100% (152/152), done.
+Resolving deltas: 100% (40/40), done.
 
-$ terraform -chdir=cloud fmt -check -recursive
-bash: terraform: command not found
-terraform_fmt_exit=127
+$ terraform version
+Terraform v1.17.2
+on windows_amd64
 
-$ terraform -chdir=cloud validate
-bash: terraform: command not found
-terraform_validate_exit=127
-
-$ command -v aws
-# no output; exit 1
+$ aws --version
+aws-cli/2.43.3 Python/3.14.10 Windows/11 exe/AMD64
 
 $ aws sts get-caller-identity --region us-east-2
-bash: aws: command not found
-aws_identity_exit=127
+{
+    "UserId": "REDACTED",
+    "Account": "REDACTED",
+    "Arn": "arn:aws:iam::REDACTED:user/revalio"
+}
 
-$ env | grep -E '^(AWS_|TF_VAR_)'
-# no matching variables; exit 1
+$ terraform -chdir=cloud init
+Initializing the backend...
+Finding hashicorp/archive versions matching "~> 2.7"...
+Finding hashicorp/aws versions matching "~> 6.0"...
+Installing hashicorp/archive v2.8.1...
+Installed hashicorp/archive v2.8.1
+Installing hashicorp/aws v6.75.0...
+Installed hashicorp/aws v6.75.0
+Terraform has been successfully initialized!
 ```
 
-An attempt to obtain an HCL parser from the configured Python package index also failed because this runtime cannot resolve the package host (`Temporary failure in name resolution`). The HCL files have therefore **not** been parsed by Terraform or an independent HCL parser. The smoke script's shell syntax was checked locally:
+The first recorded `terraform -chdir=cloud fmt -check -recursive` printed `main.tf`, indicating that this file needed formatting at that point. A subsequent clean formatting-check result was not included in the captured terminal output; do not treat fmt-check as verified yet.
 
 ```text
-$ bash -n cloud/smoke.sh
-bash -n cloud/smoke.sh: PASS
+$ terraform -chdir=cloud validate
+Success! The configuration is valid.
 ```
 
-## Required AWS evidence — not captured
-
-| Required item | Status | Actual result / reason |
-| --- | --- | --- |
-| `terraform -chdir=cloud fmt -check -recursive` | BLOCKED | Terraform executable missing; exit 127 |
-| `terraform -chdir=cloud validate` | BLOCKED | Terraform executable missing; exit 127 |
-| `terraform -chdir=cloud apply` | NOT RUN | No Terraform executable or authenticated AWS identity |
-| Step Functions Standard execution reaches `SUCCEEDED` | NOT RUN | No state machine deployed |
-| First DynamoDB query returns pages 1/2/3 with areas 10/20/30 | NOT RUN | No table deployed |
-| Replay under a new execution name preserves exactly those rows | NOT RUN | No table deployed |
-| `terraform -chdir=cloud destroy` | NOT RUN | No resources were created |
-| Final AWS resource-absence checks | NOT RUN | No resources were created |
-
-No AWS resources were created by this attempt, so there is nothing to tear down from this environment.
-
-## What was tested locally
-
-The worker has eleven offline test cases, using a fake DynamoDB table. They verify first-write behavior, idempotent replay, rejection of conflicting existing data, and validation of malformed events before any DynamoDB access:
+## Plan and deployment
 
 ```text
-$ python -m pytest -q cloud/tests/test_worker.py
-...........                                                              [100%]
-11 passed
+$ terraform -chdir=cloud plan
+Plan: 8 to add, 0 to change, 0 to destroy.
+
+$ terraform -chdir=cloud apply
+Do you want to perform these actions?
+  Terraform will perform the actions described above.
+  Only 'yes' will be accepted to approve.
+
+Enter a value: yes
+
+aws_cloudwatch_log_group.worker: Creation complete
+aws_iam_role.worker: Creation complete
+aws_iam_role.state_machine: Creation complete
+aws_dynamodb_table.page_results: Creation complete after 29s
+aws_iam_role_policy.worker: Creation complete
+aws_lambda_function.worker: Creation complete after 6s
+aws_iam_role_policy.state_machine: Creation complete
+aws_sfn_state_machine.takeoff: Creation complete
+
+Apply complete! Resources: 8 added, 0 changed, 0 destroyed.
+
+Outputs:
+aws_region = "us-east-2"
+state_machine_arn = "arn:aws:states:us-east-2:REDACTED:stateMachine:revailo-takeoff-demo-workflow"
+state_machine_name = "revailo-takeoff-demo-workflow"
+state_machine_role_name = "revailo-takeoff-demo-sfn-role"
+table_name = "revailo-takeoff-demo-results"
+worker_log_group_name = "/aws/lambda/revailo-takeoff-demo-worker"
+worker_name = "revailo-takeoff-demo-worker"
+worker_role_name = "revailo-takeoff-demo-lambda-role"
 ```
 
-The smoke script passed `bash -n`. DynamoDB verification queries now use `--consistent-read` so an immediate post-execution check does not depend on eventual read consistency. The smoke script has not been run against AWS. The offline tests do **not** validate AWS IAM, DynamoDB condition-expression behavior, Step Functions integration, Terraform syntax/provider schemas, or deployed resource state.
+The eight created resources are the Standard Step Functions state machine, Lambda worker, on-demand DynamoDB table, CloudWatch log group, two IAM roles, and two inline IAM policies.
 
-Part 1 was verified separately from `takeoff-pipeline/`:
+## Workflow execution and replay evidence
 
-```text
-$ python -m pytest -q
-....................................                                     [100%]
-36 passed
-
-$ python -m compileall -q takeoff scripts tests
-# exit 0
-```
-
-The original candidate baseline was `28 passed`. With the new regression tests copied into the untouched baseline, all six regression tests fail; with the fixes, the full local suite is `36 passed`. These are local-only test results, not cloud execution evidence.
-
-## Deployment and replay commands (for an AWS-enabled environment)
-
-After installing Terraform, configuring AWS credentials with appropriate least-privilege permissions, and confirming `aws sts get-caller-identity --region us-east-2`, run:
+The smoke test was run from the repository root:
 
 ```bash
-terraform -chdir=cloud init
-terraform -chdir=cloud fmt -check -recursive
-terraform -chdir=cloud validate
-terraform -chdir=cloud apply
-./cloud/smoke.sh
+bash cloud/smoke.sh
 ```
 
-The smoke script starts a first Standard execution, waits for `SUCCEEDED`, queries DynamoDB by `job_id`, starts a second execution with a different execution name but the same `job_id`, and queries the same key partition again. It asserts exactly `(1,10)`, `(2,20)`, `(3,30)` after both executions. Save the **actual command output** here after a real deployment; do not replace it with expected output.
+The generated job ID was `takeoff-demo-20261207T005857Z-4163`. The executions used different execution names but exactly the same job ID and input pages `[1,2,3]`.
 
-## Teardown and final absence checks
+First execution:
 
-After capturing real successful execution and replay evidence, run and record:
+```text
+execution_name=first-20261207T005857-945
+execution_arn=arn:aws:states:us-east-2:REDACTED:execution:revailo-takeoff-demo-workflow:first-20261207T005857-945
+execution_status=SUCCEEDED
+
+DynamoDB Query (job_id=takeoff-demo-20261207T005857Z-4163):
+Count: 3
+ScannedCount: 3
+Items:
+  page_no=1, area_sqft=10
+  page_no=2, area_sqft=20
+  page_no=3, area_sqft=30
+
+verified_rows=[(1, 10), (2, 20), (3, 30)]
+```
+
+Replay with a new execution name and the same job ID:
+
+```text
+execution_name=replay-20261207T005905-29099
+execution_arn=arn:aws:states:us-east-2:REDACTED:execution:revailo-takeoff-demo-workflow:replay-20261207T005905-29099
+execution_status=SUCCEEDED
+
+DynamoDB Query (job_id=takeoff-demo-20261207T005857Z-4163):
+Count: 3
+ScannedCount: 3
+Items:
+  page_no=1, area_sqft=10
+  page_no=2, area_sqft=20
+  page_no=3, area_sqft=30
+
+verified_rows=[(1, 10), (2, 20), (3, 30)]
+```
+
+**Observed result:** both executions reached `SUCCEEDED`. After each execution, a strongly consistent DynamoDB query by `job_id` returned exactly three rows: `(1,10)`, `(2,20)`, and `(3,30)`. The replay did not add rows or change values.
+
+## Teardown and final absence checks — pending
+
+At the time this evidence was recorded, the AWS resources were still deployed. They must be destroyed after recording the successful execution evidence.
+
+Run from the repository root:
 
 ```bash
 terraform -chdir=cloud destroy
 ```
 
-Then confirm the stack is absent in `us-east-2` (IAM roles are account-global):
+Approve the destroy prompt with `yes`. Then run and record the actual results of these checks in `us-east-2`:
 
 ```bash
 aws stepfunctions list-state-machines --region us-east-2 \
@@ -119,8 +163,12 @@ aws iam get-role --role-name revailo-takeoff-demo-lambda-role
 aws iam get-role --role-name revailo-takeoff-demo-sfn-role
 ```
 
-The four list queries should return no matching resource. Each IAM `get-role` call should return `NoSuchEntity`. These are **expected checks, not observed results**; update this file only with the actual output from a real teardown.
+Expected absence evidence: the four list queries return no matching resource, and both IAM calls return `NoSuchEntity`. These are expected outcomes, not observed results; replace this note with the actual terminal output after teardown.
 
-## What remains unverified and next cloud failure test
+## Remaining verification and next failure test
 
-The Terraform configuration was not run through `fmt`, `validate`, `plan`, or `apply`. The ASL definition, AWS provider schema, IAM policies and runtime integration therefore remain unverified against AWS. The next cloud failure test should force a Lambda timeout immediately after the conditional DynamoDB write succeeds. Step Functions may retry the task; the repeated invocation must read and validate the existing `(job_id, page_no)` result, return successfully, and leave the stored value unchanged.
+- A clean post-format `terraform fmt -check -recursive` result has not been captured. The initial check printed `main.tf`.
+- Terraform `validate`, `plan`, and `apply` succeeded on the user's workstation.
+- The Standard workflow execution and same-job replay passed with the exact three expected DynamoDB records.
+- `terraform destroy` and final resource-absence checks are pending.
+- The next cloud failure test should force a Lambda timeout immediately after the conditional DynamoDB write succeeds. Step Functions may retry the task; the repeated invocation must read and validate the existing `(job_id, page_no)` result, return successfully, and leave the stored value unchanged.
