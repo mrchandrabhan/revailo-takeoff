@@ -157,28 +157,45 @@ Destroy complete! Resources: 8 destroyed.
 
 Terraform reported destruction complete for the Standard Step Functions state machine, both IAM policies, the Lambda function, both IAM roles, the CloudWatch log group, and the DynamoDB table. The state machine deletion took 1 minute 3 seconds; the table deletion took 7 seconds.
 
-**The Terraform destroy succeeded.** The independent AWS resource-absence checks below have not yet been run. Run and record their actual results in `us-east-2`:
+**The Terraform destroy succeeded.** The user then ran independent absence checks in `us-east-2`. All four regional service list queries returned empty output with no error, confirming no matching Step Functions state machine, Lambda function, DynamoDB table, or Lambda log group was listed.
+
+The Lambda IAM role lookup returned the expected `NoSuchEntity` error. This exact check was accidentally run twice. The state-machine IAM role's independent `get-role` check has not yet been captured.
+
+Observed commands and results:
+
+```text
+$ aws stepfunctions list-state-machines --region us-east-2 --query "stateMachines[?name=='revailo-takeoff-demo-workflow'].stateMachineArn" --output text
+# empty output; no error
+
+$ aws lambda list-functions --region us-east-2 --query "Functions[?FunctionName=='revailo-takeoff-demo-worker'].FunctionName" --output text
+# empty output; no error
+
+$ aws dynamodb list-tables --region us-east-2 --query "TableNames[?@=='revailo-takeoff-demo-results']" --output text
+# empty output; no error
+
+$ MSYS_NO_PATHCONV=1 aws logs describe-log-groups --region us-east-2 --log-group-name-prefix "/aws/lambda/revailo-takeoff-demo-worker" --query "logGroups[?logGroupName=='/aws/lambda/revailo-takeoff-demo-worker'].logGroupName" --output text
+# empty output; no error
+
+$ aws iam get-role --role-name revailo-takeoff-demo-lambda-role
+An error occurred (NoSuchEntity): The role with name revailo-takeoff-demo-lambda-role cannot be found.
+
+# The Lambda role lookup was run a second time and returned the same NoSuchEntity result.
+# The Step Functions role lookup has not yet been run.
+```
+
+The four empty regional query results and missing Lambda role were observed. The only remaining independent absence check is:
 
 ```bash
-aws stepfunctions list-state-machines --region us-east-2 \
-  --query "stateMachines[?name=='revailo-takeoff-demo-workflow'].stateMachineArn" --output text
-aws lambda list-functions --region us-east-2 \
-  --query "Functions[?FunctionName=='revailo-takeoff-demo-worker'].FunctionName" --output text
-aws dynamodb list-tables --region us-east-2 \
-  --query "TableNames[?@=='revailo-takeoff-demo-results']" --output text
-aws logs describe-log-groups --region us-east-2 \
-  --log-group-name-prefix '/aws/lambda/revailo-takeoff-demo-worker' \
-  --query "logGroups[?logGroupName=='/aws/lambda/revailo-takeoff-demo-worker'].logGroupName" --output text
-aws iam get-role --role-name revailo-takeoff-demo-lambda-role
 aws iam get-role --role-name revailo-takeoff-demo-sfn-role
 ```
 
-Expected absence evidence: the four list queries return no matching resource, and both IAM calls return `NoSuchEntity`. These are expected outcomes, not observed results yet. Record the real terminal output after running the checks.
+Expected result: `NoSuchEntity`. This final role check is not yet observed.
 
 ## Remaining verification and next failure test
 
 - Terraform `fmt -check -recursive`, `validate`, `plan`, and `apply` succeeded on the user's workstation after formatting `cloud/main.tf`.
 - The Standard workflow execution and same-job replay passed with the exact three expected DynamoDB records.
 - `terraform destroy` completed successfully and reported 8 resources destroyed.
-- Independent AWS resource-absence checks are still pending.
+- Independent absence checks confirmed that the Step Functions state machine, Lambda function, DynamoDB table, CloudWatch log group, and Lambda IAM role are gone.
+- The independent IAM lookup for the Step Functions role remains to be captured.
 - The next cloud failure test should force a Lambda timeout immediately after the conditional DynamoDB write succeeds. Step Functions may retry the task; the repeated invocation must read and validate the existing `(job_id, page_no)` result, return successfully, and leave the stored value unchanged.
