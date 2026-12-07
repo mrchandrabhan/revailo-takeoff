@@ -2,9 +2,10 @@
 
 **Status: BLOCKED — no AWS deployment or execution was possible from this environment.** This file records the real preflight results. It does not claim a Terraform validation, AWS deployment, Step Functions execution, DynamoDB query, or resource teardown that did not happen.
 
-- **Intended AWS Region:** `us-east-2` (the Terraform default; no AWS account/region was authenticated).
-- **Preflight timestamp (UTC):** `2026-12-07T00:10:07Z`.
+- **Intended AWS Region:** `us-east-2` (the Terraform default; AWS access is not connected to this execution environment).
+- **Preflight timestamp (UTC):** `2026-12-07T00:23:42Z`.
 - **Authenticated AWS account:** not available; account identity could not be queried.
+- **User-provided update:** the user reports that an AWS account has now been created, but no AWS credential/profile connection was supplied to this execution environment. No access keys were requested or stored here.
 
 ## Tool and credential preflight
 

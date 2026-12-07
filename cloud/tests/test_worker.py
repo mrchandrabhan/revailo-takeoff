@@ -64,3 +64,26 @@ def test_replay_rejects_a_conflicting_existing_measurement(monkeypatch):
 
     with pytest.raises(RuntimeError, match="conflicts"):
         worker.lambda_handler({"job_id": "job-2", "page_no": 2}, None)
+
+
+@pytest.mark.parametrize(
+    "event",
+    [
+        None,
+        [],
+        {},
+        {"job_id": "   ", "page_no": 1},
+        {"job_id": 123, "page_no": 1},
+        {"job_id": "job", "page_no": True},
+        {"job_id": "job", "page_no": 1.5},
+        {"job_id": "job", "page_no": "1"},
+        {"job_id": "job", "page_no": 0},
+    ],
+)
+def test_invalid_input_is_rejected_before_dynamodb_access(monkeypatch, event):
+    def unexpected_resource(_service):
+        raise AssertionError("DynamoDB must not be accessed for invalid input")
+
+    monkeypatch.setattr(worker.boto3, "resource", unexpected_resource)
+    with pytest.raises(ValueError):
+        worker.lambda_handler(event, None)

@@ -54,6 +54,7 @@ query_and_verify() {
     --table-name "$TABLE_NAME" \
     --key-condition-expression 'job_id = :job' \
     --expression-attribute-values "{\":job\":{\"S\":\"$JOB_ID\"}}" \
+    --consistent-read \
     --output json)"
   printf '\n===== %s: DynamoDB Query (job_id=%s) =====\n' "$label" "$JOB_ID"
   printf '%s\n' "$response"

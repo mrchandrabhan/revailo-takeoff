@@ -7,11 +7,15 @@ from botocore.exceptions import ClientError
 
 
 def lambda_handler(event, context):
-    job_id = str(event["job_id"])
-    page_no = int(event["page_no"])
-    if not job_id.strip():
-        raise ValueError("job_id must not be empty")
-    if page_no < 1:
+    if not isinstance(event, dict):
+        raise ValueError("event must be a JSON object")
+
+    job_id = event.get("job_id")
+    page_no = event.get("page_no")
+    if not isinstance(job_id, str) or not job_id.strip():
+        raise ValueError("job_id must be a non-empty string")
+    job_id = job_id.strip()
+    if isinstance(page_no, bool) or not isinstance(page_no, int) or page_no < 1:
         raise ValueError("page_no must be a positive integer")
 
     area_sqft = page_no * 10

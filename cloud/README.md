@@ -27,8 +27,8 @@ terraform -chdir=cloud apply
 ```
 
 The smoke script starts two executions with different execution names and the
-same job ID. It queries DynamoDB by partition key after each execution and
-requires exactly `(1,10)`, `(2,20)`, `(3,30)`.
+same job ID. It queries DynamoDB by partition key with a strongly consistent
+read after each execution and requires exactly `(1,10)`, `(2,20)`, `(3,30)`.
 
 ## Teardown
 
