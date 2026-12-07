@@ -18,16 +18,19 @@ python -m scripts.probes.probe_identity
 TAKEOFF_SCHEDULER__COMPLETION_TIMEOUT_S=0.25 python -m scripts.probes.probe_completion
 ```
 
+Recorded verification on the fixed tree: **36 tests passed**; compileall completed successfully; the concurrency, identity and completion probes produced the fixed results documented in [`PART1-REPORT.md`](PART1-REPORT.md).
+
 ## Part 2 — AWS workflow demo
 
 - `cloud/` contains Terraform, the idempotent Lambda worker, an execution/replay smoke script and offline worker tests.
-- [`cloud/CLOUD-PROOF.md`](cloud/CLOUD-PROOF.md) records the exact environment blocker. The Terraform stack was **not** applied; there is no claimed AWS execution or teardown evidence. The current environment preflight is documented in `cloud/CLOUD-PROOF.md` (Terraform/AWS CLI unavailable; no AWS credentials or identity).
+- [`cloud/CLOUD-PROOF.md`](cloud/CLOUD-PROOF.md) records the real AWS deployment, execution, replay, teardown and independent absence-check evidence.
 
-From the repository root, install the offline test dependencies and run the worker tests:
+Recorded verification:
 
-```bash
-python -m pip install -r cloud/requirements-dev.txt
-python -m pytest -q cloud/tests/test_worker.py
-```
+- Terraform `fmt -check -recursive`, `validate`, `plan` and `apply` succeeded in the user's AWS-enabled workstation environment.
+- The Standard Step Functions workflow completed successfully on its first execution and on a replay using a different execution name with the same job ID.
+- Both DynamoDB queries returned exactly `(1,10)`, `(2,20)`, and `(3,30)`; the replay did not add or alter rows.
+- `terraform destroy` reported **8 resources destroyed**. Follow-up AWS CLI checks found no matching state machine, Lambda function, DynamoDB table, CloudWatch log group, or either IAM role.
+- The offline worker suite recorded **11 passed**. These tests complement, but do not replace, the real AWS execution evidence.
 
-A real AWS run still requires Terraform, AWS CLI, configured credentials and the apply/run/query/destroy evidence specified in `cloud/CLOUD-PROOF.md`.
+See [`cloud/CLOUD-PROOF.md`](cloud/CLOUD-PROOF.md) for captured command output and exact resource names. The optional post-write Lambda-timeout/retry failure-injection test remains a follow-up, not a claimed result.
