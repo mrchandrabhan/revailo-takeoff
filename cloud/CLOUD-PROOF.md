@@ -58,15 +58,15 @@ No AWS resources were created by this attempt, so there is nothing to tear down 
 
 ## What was tested locally
 
-The worker has two offline tests, using a fake DynamoDB table. They verify first-write behavior, idempotent replay, and rejection of conflicting existing data:
+The worker has eleven offline test cases, using a fake DynamoDB table. They verify first-write behavior, idempotent replay, rejection of conflicting existing data, and validation of malformed events before any DynamoDB access:
 
 ```text
 $ python -m pytest -q cloud/tests/test_worker.py
-..                                                                       [100%]
-2 passed
+...........                                                              [100%]
+11 passed
 ```
 
-The smoke script passed `bash -n`, but has not been run against AWS. The offline tests do **not** validate AWS IAM, DynamoDB condition-expression behavior, Step Functions integration, Terraform syntax/provider schemas, or deployed resource state.
+The smoke script passed `bash -n`. DynamoDB verification queries now use `--consistent-read` so an immediate post-execution check does not depend on eventual read consistency. The smoke script has not been run against AWS. The offline tests do **not** validate AWS IAM, DynamoDB condition-expression behavior, Step Functions integration, Terraform syntax/provider schemas, or deployed resource state.
 
 Part 1 was verified separately from `takeoff-pipeline/`:
 
