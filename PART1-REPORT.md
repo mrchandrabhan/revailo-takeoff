@@ -112,7 +112,7 @@ python -m scripts.run_job --pages 12 --job-id verification-cli
 # Observed: complete, 12 done, 0 failed
 cd ..
 python -m pytest -q cloud/tests/test_worker.py
-# Observed: 2 passed (offline fake-DynamoDB tests, not an AWS execution)
+# Observed: 11 passed (offline fake-DynamoDB contract and input-validation cases, not an AWS execution)
 ```
 
 The retry-after-write regression is deterministic in `tests/test_regressions.py::test_retry_after_progress_failure_does_not_duplicate_page_result`. The transaction rollback and duplicate-delivery checks are in `tests/test_storage.py::test_result_and_done_counter_are_atomic_and_idempotent` and `tests/test_storage.py::test_result_insert_rolls_back_if_counter_update_fails`.
