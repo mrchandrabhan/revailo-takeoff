@@ -1,6 +1,6 @@
 # Cloud proof and execution record
 
-**Status: DEPLOYED; FIRST EXECUTION AND IDEMPOTENT REPLAY PASSED; TEARDOWN PENDING.**
+**Status: COMPLETE — AWS deployment, first execution, idempotent replay, Terraform teardown, and independent resource-absence checks all succeeded.**
 
 This evidence was collected from the user's Windows 11 workstation in Git Bash on 2026-12-07. The AWS account number is intentionally redacted in this document.
 
